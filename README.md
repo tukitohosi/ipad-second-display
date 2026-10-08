@@ -1,323 +1,57 @@
 # iPad互联
 
-本工程是在 `martinhoess/opendisplay-win` 提交 `06af3a9` 基础上进行的
-Windows 自用加固版本，继续兼容未经修改的 OpenDisplay iPad 接收端。
-中文安装与安全说明见 [`docs/使用说明.md`](docs/使用说明.md)，驱动共存和
-精确回滚要求见 [`docs/驱动安全与回滚.md`](docs/驱动安全与回滚.md)。
+简体中文 | [English](README.en.md)
 
-与上游原型相比，本分支支持 USB/Wi-Fi、稳定设备 ID + Bonjour 动态地址、
-按设备优先级单目标故障转移和异步快捷切换；它记忆最后成功通道但不让地址
-覆盖设备优先级，默认拒绝公用网络，补齐 OpenDisplay v3 生命周期，并禁用按
-全局数字索引删除显示器的危险维护入口。安装后的程序名称为 `iPad互联.exe`，发行下载文件带版本号。
+**通过 USB 或 Wi-Fi，把 iPad 变成 Windows 副屏。**
 
-0.3.0-preview 采用 Windows 原生副屏桌面、可重排的控制面板，以及有网络范围的 MAC 辅助寻址，配置格式升级为 v3。本版已经过本地 Release 构建、自动化测试和隔离界面预览；真实 iPad、60 分钟连续运行及干净机器安装仍待验收。安装包和便携版按版本命名，`dist` 中的旧版文件继续保留。
+在 iPad 上继续使用 Windows 的桌面、任务栏和应用窗口，并通过触摸、滚动或 Apple Pencil 操作电脑。
 
-## Upstream technical documentation
+当前版本为 **0.3.0-preview**。[下载](https://github.com/tukitohosi/ipad-second-display/releases/tag/v0.3.0-preview) · [使用说明](docs/使用说明.md)
 
-Use an iPad as a wireless second monitor for **Windows**, driving the
-**unmodified** [OpenDisplay](https://github.com/peetzweg/opendisplay) receiver
-app on the iPad. OpenDisplay ships a macOS sender only; this project
-reimplements that sender side for Windows and speaks the iPad's exact wire
-protocol, so the iOS app needs no changes.
+## 主要功能
 
-> **Status: self-use preview.** The pinned upstream has an end-to-end Windows
-> sender, and this fork adds protocol-v3 lifecycle handling, configurable
-> quality, a trusted-LAN gate, safer display teardown and a current-user
-> installer. Version 0.2.0 adds stable-device discovery with TTL/goodbye,
-> ordered failover, hello.id validation, atomic configuration and non-blocking
-> device switching on top of the 0.1.2 daily-use panel. It remains a
-> self-use preview and must not be treated as a broadly compatible commercial
-> display driver.
+- 原生 Windows 扩展桌面，可在显示设置中调整排列和缩放。
+- USB 与 Wi-Fi 连接、自动发现、手动地址和画质预设。
+- 通过稳定设备 ID 识别 iPad，并在已配置的设备之间按优先级选择连接。
+- 网络地址变化时，结合 Bonjour 与当前网络内已确认的 MAC 记录寻找设备。
+- 断线重连、设备切换、系统托盘和脱敏诊断导出。
 
-Version 0.3.0-preview uses the native Windows desktop instead of the shortcut
-overlay. Configuration v3 migrates old launcher/taskbar-routing options to
-disabled while preserving device and connection settings. The Release build,
-local tests and isolated UI preview passed. Real-iPad operation, a 60-minute
-session and a clean-machine installation still need acceptance.
+## 下载与准备
 
-## How it works
+从 [发布页](https://github.com/tukitohosi/ipad-second-display/releases/tag/v0.3.0-preview) 下载：
 
-The iPad app listens on TCP port 9000; the Windows sender connects to it and:
+- iPadSecondDisplay-0.3.0-preview-Setup-x64.exe：Windows x64 安装版。
+- iPadSecondDisplay-0.3.0-preview-portable.exe：便携程序。
+- iPadSecondDisplay-source-0.3.0-preview.zip：对应源码。
 
-1. **Virtual monitor** — creates a headless display sized to the iPad's panel
-   via the [parsec-vdd](https://github.com/nomi-san/parsec-vdd) driver, so
-   Windows sees a real second monitor you can drag windows onto.
-2. **Capture** — grabs that monitor with DXGI Desktop Duplication and
-   composites the mouse cursor into each frame (Desktop Duplication delivers the
-   cursor out-of-band; color, masked-color and monochrome shapes are handled).
-3. **Encode** — H.264 via Media Foundation (hardware NVENC/QuickSync/AMF when
-   available), emitting an Annex-B byte stream normalized to the exact framing
-   the iPad decoder expects (4-byte start codes, SPS/PPS on every keyframe).
-4. **Stream** — one length-prefixed message per frame over the single TCP
-   connection, only re-encoding when the screen or cursor actually changes (an
-   idle desktop drops to ~1 keepalive frame/second).
-5. **Input** — the iPad's touch and scroll events come back on the same
-   connection and are injected as mouse input with `SendInput`, mapped onto the
-   virtual monitor's rectangle. Apple Pencil is injected separately, as a real
-   Windows pen pointer (`InjectSyntheticPointerInput`) carrying pressure, tilt
-   and hover, so pressure-aware apps see a pen rather than a mouse.
+Windows 需要可用的 Parsec Virtual Display Driver；iPad 需要 [OpenDisplay](https://github.com/peetzweg/opendisplay) 接收端。驱动单独安装，USB 连接还需要 Apple 设备服务。校验值见同页的 SHA256SUMS-0.3.0-preview.txt。
 
-It reconnects after transient link loss or receiver sleep, and rebuilds the
-pipeline if the iPad rotates (the panel dimensions change). An explicit
-receiver `closing` message ends that manually started session.
+驱动安装、共存与移除步骤见 [驱动说明](docs/驱动安全与回滚.md)。应用安装器不安装或卸载第三方驱动。
 
-### Deliberately out of scope
+## 开始使用
 
-H.265, audio, clipboard sharing and control of native iPadOS apps. H.264 is
-required — the iPad receiver is hardcoded to it. USB is supported through the
-Apple Mobile Device Service/usbmux and still requires OpenDisplay in the
-foreground. Several iPads
-of the same native panel size can run together; different panel sizes are
-serialized because Parsec VDD exposes one shared custom resolution.
+1. 在 iPad 前台打开 OpenDisplay。
+2. 打开 iPad互联，在设备列表选择 iPad，或插入 USB 数据线。
+3. 点击“自动连接”或“连接所选”。
+4. 在 Windows 显示设置中调整副屏位置和缩放。
 
-## Install
+关闭主窗口会收起到托盘，选择托盘“退出”结束运行。详细操作见 [使用说明](docs/使用说明.md)。
 
-Needs Windows 10/11 (x64) and, on the iPad, the
-[OpenDisplay](https://github.com/peetzweg/opendisplay) receiver app.
-The upstream currently distributes the iOS/iPadOS 16+ receiver through its
-[public TestFlight](https://testflight.apple.com/join/3NYaY11c), with Xcode
-self-signing as the fallback.
+## 当前限制
 
-### 1. Validate and install the parsec-vdd driver
+- 同一时间连接并传流一台 iPad，可配置其他设备作为备用。
+- 接收端需要保持前台；无线连接仅用于可信私有局域网，OpenDisplay v3 的 TCP 协议没有加密和认证。
+- 不支持音频、剪贴板共享或控制 iPad 原生应用。
+- 画面通过 H.264 压缩传输，不提供无损画面或完整 HDR 支持。
+- 使用第三方 Parsec 驱动接口，不属于 Parsec 官方集成。
 
-This is a **separate third-party driver** and is not bundled with the release —
-without it there is no virtual monitor to capture, and the app will refuse to
-connect. On this machine, first run the read-only gate below and continue only
-when its newest JSON report says `"OverallPass": true`. The gate also binds the
-exact standalone installer to the Microsoft WinGet manifest hash and to its
-Parsec Authenticode identity:
+## 从源码构建
 
-```powershell
-$driverInstaller = (Resolve-Path '.\.tools\drivers\parsec-vdd-0.45.0.0.exe').Path
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\safety\Test-PreInstallSafety.ps1 -NetworkInterfaceAlias 'WLAN 2' -DriverInstallerPath $driverInstaller
-```
+需要 Visual Studio C++ 构建工具、Windows SDK 和 CMake 3.25 或更新版本。
 
-The gate deliberately fails while that route is `Public`; the installer never
-changes the network category for you. Once the gate passes, install the driver
-once as administrator:
-
-1. Obtain `parsec-vdd-0.45.0.0.exe` from the official
-   [`builds.parsec.app`](https://builds.parsec.app/vdd/parsec-vdd-0.45.0.0.exe)
-   URL. The approved SHA-256 is
-   `E23332448FDAF5AA017CB308DB5EF6855FAC526A7DED05D80C039404126D5362`;
-   the gate above verifies it again. The binary is proprietary and is not part
-   of this project's GPL/BSD source distribution.
-2. After accepting the vendor terms, run that exact installer interactively as
-   administrator. The first real-machine acceptance deliberately does not use
-   `/S`: Parsec's current VDD instructions document the interactive flow,
-   while the standalone silent switch is only inferred from its NSIS/WinGet
-   metadata.
-3. Do **not** automatically run `vddinstall.bat`, `nefconw`, or another helper.
-   Parsec's current official instructions do not require that extra step. If
-   Device Manager does not show a present/OK **Parsec Virtual Display Adapter**
-   with hardware ID `Root\Parsec\VDA`, stop and collect evidence instead of
-   attempting a second installation path.
-4. Immediately run `New-PostInstallReceipt.ps1` with the exact passing baseline
-   report. MouseLink must not start until that audit confirms the device, INF,
-   version, provider, Windows driver signature, installer identity, Private
-   network and protected GameViewer baseline.
-
-The VDD is officially intended for Parsec sessions. Using its community IOCTL
-interface from MouseLink is an experimental, vendor-unsupported integration;
-keep the generated receipt until final acceptance and rollback are complete.
-
-> To remove it later, first use the receipt-validated dry-run and exact rollback
-> documented in [`docs/驱动安全与回滚.md`](docs/驱动安全与回滚.md). Only then use the
-> vendor's *Settings → Apps* entry for remaining application files; never bulk
-> remove display devices or driver packages by name.
-
-### 2. Install iPad互联
-
-Build this pinned source tree, or use this project's own
-`dist\iPad互联-0.3.0-preview-Setup-x64.exe`. Do not repackage the older upstream v0.1.0
-binary: it predates the protocol, lifecycle and safety fixes in this branch.
-
-**SmartScreen will warn you.** The binary is not code-signed yet, so Windows
-shows *"Windows protected your PC"* on first launch. Click **More info** →
-**Run anyway**. Signing is planned via the SignPath Foundation's free OSS
-programme (see the [ROADMAP](ROADMAP.md)) — until that comes through, every
-release is unsigned. If you would rather not trust an unsigned binary from a
-stranger on the internet: [build it from source](#build-from-source), it is two
-commands.
-
-### 3. First start
-
-Double-click the exe. The main control panel opens immediately while the sender
-continues to live in the tray after the window is closed. Keep OpenDisplay in
-the iPad foreground, then choose a discovered LAN receiver or use a cable and
-click **自动连接** or **连接所选**. Manual IP entry remains under **高级设置**.
-
-The device selector shows priority, the stable OpenDisplay install ID, mDNS
-online state, current address and the latest failure. **连接所选** stops the old
-target asynchronously and starts exactly one selected Wi-Fi target after the
-old session has exited. **记住为默认** changes device preference; the most recent
-USB/Wi-Fi success changes only transport preference. **上移** changes automatic
-device order. Startup gives each Wi-Fi device a bounded attempt, then advances
-to the next configured device; once streaming, a transient drop reconnects the
-same device instead of jumping elsewhere.
-
-The tray menu names the iPads by itself: the receiver advertises over Bonjour
-(`_opensidecar._tcp`), and the app publishes the name from its settings there.
-That name is used, or — when it is still the generic "iPad" iOS hands out — the
-device's host name (`iPad-Pro.local` → *iPad-Pro*). None of this arrives over
-the wire: the `hello` only carries `"device":"iPad"` and a UUID.
-
-You can still put a name after the address (`192.168.1.42 Mini`); a name set
-here wins over the advertised one.
-
-Configuration is versioned at `%APPDATA%\MouseLink\config.json`. Old `ip` and
-string-array files migrate in memory, while the next save uses structured
-device records and a sibling temporary file + atomic replace + `.bak` recovery.
-Historical `macHint` values remain diagnostic-only. New MAC bindings are learned
-only after a successful connection validates `hello.id`, and are scoped to the
-actual Windows network GUID plus adapter GUID. Candidate endpoints are tried in
-order: online Bonjour addresses for the stable ID, IP addresses matching a
-verified MAC on this network, Bonjour hostname, then the saved IP. All candidates
-still use IP/TCP, the trusted-network gate and receiver-ID validation.
-
-Neighbor discovery reads the Windows cache and may refresh a bounded set of
-already-known numeric on-link addresses; it does not scan the subnet or promise
-an inventory of all devices. Missing/stale neighbors, routing and client isolation
-can prevent MAC lookup. Apple private Wi-Fi addresses may change: keep the privacy
-feature enabled and let a subsequent verified connection update the association.
-MAC addresses are never socket endpoints or authentication, and USB continues to
-use its own device identifier. See [Apple's private-address documentation](https://support.apple.com/en-us/102509).
-
-The secondary screen uses Explorer's native desktop, icons, context menus and
-Windows taskbar behavior. Windows does not automatically duplicate every primary
-desktop icon on an extended display. Scaling remains a normal per-display Windows
-setting. The H.264 video path is compressed; native desktop behavior is not a
-claim of lossless video, zero latency or full HDR support.
-
-**One panel size at a time.** parsec-vdd puts a single custom resolution on all
-of its virtual monitors, so iPads with *different* panels cannot both run
-native — whichever sender sets its size last drags the other monitors along and
-their picture arrives letterboxed. So iPads of the same size stream together,
-and a different one waits: its menu entry reads *waiting for 2732x2048* until
-the iPad holding the display disconnects, then it starts on its own within a
-few seconds. Disconnect the one you don't need and the waiting one takes over.
-Lifting this needs a driver that keeps a stable monitor identity — see the
-[ROADMAP](ROADMAP.md).
-
-The first time you connect a **new** iPad, you get **one UAC prompt** — the app
-registers that panel's resolution as a parsec-vdd custom mode, which needs a
-single `HKLM` write. Accept it; it happens once per iPad model, never again.
-Details in [Admin rights](#admin-rights) below.
-
-**Do not batch-clean monitor nodes.** This computer already has unrelated
-virtual-display software. The hardened build refuses both the upstream
-`--cleanup-monitors` and `--remove-display` commands. Recovery must use the
-instance-ID/INF receipt workflow in `tools\safety` so it cannot touch
-GameViewer or a different Parsec client.
-
-### Admin rights
-
-The app **runs un-elevated**. The *only* thing that needs admin is registering
-an iPad's native resolution as a parsec-vdd custom mode — one `HKLM` write, done
-once per panel size. The first time you connect a new iPad, the app self-elevates
-a one-off (a single UAC prompt) to register both orientations, then keeps running
-un-elevated; after that it never prompts again. You can also do it by hand:
-
-```
-build\Release\iPad互联.exe --register-resolution <width> <height>
-```
-
-Running the whole app as administrator is **optional** (tray menu → *Run as
-administrator*) and only matters if you want touch to control *elevated* windows
-on the iPad screen — Windows blocks input from an un-elevated process into
-higher-integrity windows (UIPI).
-
-## Build from source
-
-Needs Visual Studio Build Tools (Desktop C++ workload) or Visual Studio with
-the Windows 10/11 SDK, and CMake ≥ 3.25. The parsec-vdd driver from
-[Install](#1-install-the-parsec-vdd-driver) is required to *run* it, not to
-build it.
-
-```
+~~~powershell
 cmake --preset vs2022-x64
 cmake --build --preset release
-```
+~~~
 
-The result is `build\Release\iPad互联.exe`, statically linked against
-the CRT — the same single-file binary the releases ship.
-
-## Run
-
-The commands below spell out the build-tree path; if you downloaded the release
-binary, substitute wherever you put `iPad互联.exe`.
-
-Launched **without arguments** it opens the unified control panel and also runs
-as a **tray app**. The panel exposes connection/disconnection, retry or
-USB/Wi-Fi switching, status guidance, display shortcuts, receiver discovery,
-quality presets and redacted diagnostics export. Advanced settings retain
-manual addresses (`address [name]`), port, fps and bitrate. The tray menu mirrors
-the per-device connection states. Config is saved to
-`%APPDATA%\MouseLink\config.json`; a log goes to `log.txt` next to it,
-with each line tagged by the iPad it belongs to.
-
-```
-build\Release\iPad互联.exe
-```
-
-Launched **with an IP** it runs **headless** (no UI), handy for a single-target
-test. It logs to its own `log-<pid>.txt`. Do not run several product processes
-in parallel: panel-size coordination is process-local. Multiple configured
-iPads are ordered fallback targets; this version streams to one target at a time.
-
-```
-build\Release\iPad互联.exe <ipad-ip>
-```
-
-Either way the iPad receiver app must already be running (listening on port
-9000); the sender reconnects automatically on drops.
-
-The upstream `--cleanup-monitors` and `--remove-display` arguments are retained
-only to print a refusal message. Use the receipt-validated safety tools for any
-driver recovery.
-
-## Testing without an iPad
-
-Start with `build\Release\iPad互联.exe --preview-ui` to inspect the panel without
-connecting a receiver or creating a display. Preview uses isolated defaults,
-does not read/save the real configuration, and writes its log to a temporary
-directory. Check small windows, long device names, scrolling and multiple DPI
-scales before device testing. An absolute `IPAD_CONNECT_CONFIG_DIR` may explicitly
-redirect configuration for other isolated tests; an empty test directory never
-migrates a real legacy configuration.
-
-The `sender-candidates` CTest target uses only specific `127.0.0.x` listeners at
-temporary ports. It exercises missing/partial hello deadlines, identity mismatch,
-live candidate refresh and stopping. A matching test hello always advertises an
-invalid `1x1` panel, so the test cannot enter display creation. These checks do not
-prove real-network MAC discovery, actual iPad color/clarity or driver acceptance;
-record those separately using [`docs/实机验收.md`](docs/实机验收.md).
-
-`tools/mock_receiver.py` (Python 3, stdlib only) stands in for the iPad:
-listens on :9000, sends `hello`, logs control messages, and structurally
-validates every video payload against the Annex-B framing rules (4-byte start
-codes only, SPS/PPS immediately before each keyframe) — handy for exercising
-the transport, encoder byte format, reconnect and rotation paths locally.
-
-```
-python tools/mock_receiver.py --width 2388 --height 1668
-# then, in another terminal:
-build\Release\iPad互联.exe --capture-existing "\\.\DISPLAY1" 127.0.0.1
-```
-
-`--rotate-after N` sends a second `hello` with the panel dimensions swapped
-after N frames, i.e. what the iPad sends when it is turned — the path where the
-sender tears its virtual monitor down and has to claim a new one.
-
-Multiple mock receivers can test candidate ordering and failover on loopback.
-The 0.3.0-preview application streams to one selected target at a time.
-
-## License
-
-GPL-3.0-or-later — a derivative of OpenDisplay (GPL-3.0). See [LICENSE](LICENSE).
-`third_party/parsec-vdd/parsec-vdd.h` originates from
-[nomi-san/parsec-vdd](https://github.com/nomi-san/parsec-vdd) and includes local
-compatibility fixes for the current v0.45 IOCTL/overlapped-I/O contract. The
-header's BSD-2-Clause terms are reproduced in `THIRD_PARTY_NOTICES.txt` and are
-GPL-3.0-compatible. The separately installed Parsec driver binary is not bundled
-and has its own distribution terms.
+本项目基于 [OpenDisplay Windows sender](https://github.com/martinhoess/opendisplay-win)，遵循 [GPL-3.0-or-later](LICENSE)。第三方组件见 [声明文件](THIRD_PARTY_NOTICES.txt)。
